@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Test page of browser_check.py: the multi-threaded package against the single-threaded one,
+     run in a module worker (threads_worker.js). Served by serve.py (cross-origin isolated); the
+     result is left in window.result. -->
+<meta charset="utf-8">
+<title>insar_phase_filter threads check</title>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const n = Number(q.get("n") ?? 512), threads = Number(q.get("threads") ?? 0), sync = q.get("sync") === "1";
+window.result = null;
+window.stage = `isolated ${crossOriginIsolated}`;
+const w = new Worker(new URL("./threads_worker.js", import.meta.url), { type: "module" });
+w.onmessage = ({ data }) => { if (data.stage) { window.stage = data.stage; return; } window.result = { ...data, isolated: crossOriginIsolated }; };
+w.onerror = (e) => { window.result = { ok: false, error: `worker error: ${e.message}` }; };
+w.postMessage({ n, threads, sync });
+</script>

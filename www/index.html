@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Everything runs in this browser: no request may leave this origin (no CDN, no upload). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Refined Lee filter — HDF5 in the browser</title>
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Refined Lee InSAR phase filter</h1>
+  <p class="muted">Lee et al. (2020), compiled to WebAssembly. Open an HDF5 file, pick an interferogram, filter it and save the result.</p>
+  <p class="local" id="local">Your file stays on this computer. It is read and written inside this browser tab, and the page cannot send data anywhere.</p>
+  <p class="muted small" id="env">loading…</p>
+</header>
+
+<main>
+<section id="s-open">
+  <h2><span class="n">1</span> Open</h2>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept=".h5,.hdf5,.he5,.hdf,.nc,.nc4">
+    <strong>Choose an HDF5 file</strong> or drop it here
+    <span class="muted small">.h5 / .hdf5 / .he5 / .nc4. Only the parts that are needed are read, so files of several GB work.</span>
+  </label>
+  <p class="small">No file at hand? <button type="button" class="link" id="example">Use a generated example</button></p>
+  <p id="file-info" class="muted small" hidden></p>
+</section>
+
+<section id="s-dataset" hidden>
+  <h2><span class="n">2</span> Dataset</h2>
+  <div class="row">
+    <input type="search" id="search" placeholder="Search datasets, e.g. interferogram" autocomplete="off" spellcheck="false">
+    <label class="inline small"><input type="checkbox" id="show-all"> show all datasets</label>
+  </div>
+  <p class="muted small" id="match-count"></p>
+  <div class="list" id="list" aria-label="Datasets"></div>
+
+  <div id="picked" hidden>
+    <dl class="facts" id="facts"></dl>
+    <div class="controls">
+      <label>Coherence |ρ|
+        <select id="coherence"></select>
+      </label>
+      <label>Looks L
+        <input id="looks" type="number" min="0.1" step="any" value="1">
+      </label>
+      <span class="muted small" id="looks-hint"></span>
+    </div>
+  </div>
+</section>
+
+<section id="s-filter" hidden>
+  <h2><span class="n">3</span> Filter</h2>
+  <div class="controls">
+    <label>Window
+      <select id="win">
+        <option value="vieira:9" selected>vieira 9×9</option>
+        <option value="vieira:11">vieira 11×11</option>
+        <option value="lee:11">lee 11×11 (paper)</option>
+      </select>
+    </label>
+    <label>Strip width
+      <select id="width"><option value="">adaptive</option></select>
+    </label>
+    <label>Device
+      <select id="device"><option value="gpu:df64">GPU (WebGPU, df64: f32 pairs)</option><option value="gpu:df64-sums">GPU (WebGPU, df64 sums)</option><option value="gpu:f32">GPU (WebGPU, f32, fastest)</option><option value="cpu">CPU (f64)</option></select>
+    </label>
+  </div>
+  <details>
+    <summary>Advanced</summary>
+    <div class="controls">
+      <label>MMSE variant
+        <select id="variant"><option>complex</option><option>anchor</option><option>literal</option><option>centre</option></select>
+      </label>
+      <label>Eq. 6 centre
+        <select id="centre"><option>revised</option><option>observed</option></select>
+      </label>
+      <label>Centre revision K
+        <select id="revise"><option value="0">none</option><option selected>3</option><option>5</option><option>7</option><option>9</option><option>11</option></select>
+      </label>
+    </div>
+  </details>
+
+  <fieldset>
+    <legend>Output file</legend>
+    <label class="inline"><input type="radio" name="mode" value="copy" checked> the whole file, with this dataset filtered in place</label>
+    <label class="inline"><input type="radio" name="mode" value="dataset"> only the filtered dataset (same path, attributes kept)</label>
+    <div class="controls" id="kind-row">
+      <label>Stored as
+        <select id="out-kind"><option value="complex">complex64: input amplitude, filtered phase</option><option value="real">float32: filtered phase (rad)</option></select>
+      </label>
+      <label>Compression
+        <select id="deflate"><option value="0">none (fastest)</option><option value="1">deflate 1 (smaller, slower)</option><option value="4">deflate 4</option></select>
+      </label>
+    </div>
+    <p class="muted small" id="mem-note"></p>
+  </fieldset>
+
+  <div class="row">
+    <button type="button" id="run" class="primary">Filter</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <span class="small" id="status"></span>
+  </div>
+</section>
+
+<section id="s-view" hidden>
+  <div class="views">
+    <figure><canvas id="before"></canvas><figcaption id="before-cap">input phase</figcaption></figure>
+    <figure><canvas id="after"></canvas><figcaption id="after-cap">filtered phase</figcaption></figure>
+  </div>
+  <p class="muted small">Previews are decimated; the saved file has every sample. Colours wrap with the phase, from −π to π. Grey: no data.</p>
+</section>
+
+<section id="s-save" hidden>
+  <h2><span class="n">4</span> Save</h2>
+  <div class="row">
+    <label class="grow">File name
+      <input type="text" id="out-name" spellcheck="false">
+    </label>
+    <button type="button" id="save" class="primary">Save</button>
+  </div>
+  <p class="muted small" id="save-info"></p>
+</section>
+</main>
+</body>
+</html>
