@@ -108,10 +108,22 @@
 </section>
 
 <section id="s-view" hidden>
-  <div class="views">
+  <div class="views" id="views">
     <figure><canvas id="before"></canvas><figcaption id="before-cap">input phase</figcaption></figure>
     <figure><canvas id="after"></canvas><figcaption id="after-cap">filtered phase</figcaption></figure>
   </div>
+  <figure class="compare" id="compare" hidden>
+    <div class="cmp-stage" id="cmp-stage">
+      <canvas id="cmp-before"></canvas>
+      <canvas id="cmp-after"></canvas>
+      <div class="cmp-line" aria-hidden="true"><span class="cmp-knob"></span></div>
+      <span class="cmp-tag cmp-left" aria-hidden="true">before</span>
+      <span class="cmp-tag cmp-right" aria-hidden="true">after</span>
+    </div>
+    <input id="cmp" type="range" min="0" max="1000" value="500" aria-label="Divider between the input (left) and the filtered phase (right)">
+    <figcaption id="cmp-cap">Drag across the image or the slider: input phase on the left, filtered on the right.</figcaption>
+  </figure>
+  <p class="view-mode" id="view-mode-row" hidden><button type="button" class="link" id="view-mode">Side by side</button></p>
   <p class="muted small">Previews are decimated; the saved file has every sample. Colours wrap with the phase, from −π to π. Grey: no data.</p>
 </section>
 

@@ -1,7 +1,7 @@
 # insar-phase-filter-wasm
 
 The refined Lee InSAR phase filter (Lee et al., 2020) for JavaScript, compiled from the Rust crate
-[`insar-phase-filter`](https://crates.io/crates/insar-phase-filter) to WebAssembly. It runs in
+[`insar-phase-filter`](https://crates.io/crates/insar-phase-filter) to WebAssembly, It also includes a alternative window model . It runs in
 browsers, in Web Workers and in Deno.
 
 | Device | What runs | Precision |
@@ -29,8 +29,21 @@ both packages.
 cargo install wasm-pack                 # once
 rustup component add rust-src           # once, only for pkg-threads (std rebuilt with atomics)
 ./build.sh                              # -> pkg/, pkg-threads/ and www/vendor/h5wasm/
+./build.sh --no-threads                 # -> pkg/ and www/vendor/h5wasm/ only (no nightly rust-src)
 python3 serve.py                        # http://localhost:8000/www/
 ```
+
+### GitHub Pages
+
+`.github/workflows/deploy-docs.yml` publishes the demo with the rustdoc on every push to
+`master` (or by hand: *Actions → Run workflow*). The rustdoc stays at the site root and the demo
+goes to `/demo/` (`/demo/www/` loads `/demo/pkg/`). Enable it once under *Settings → Pages →
+Source: GitHub Actions*.
+
+GitHub Pages cannot send the COOP / COEP headers, so the page is not cross-origin isolated
+there. The workflow therefore builds only `pkg/` (`build.sh --no-threads`). WebGPU works as
+anywhere else, and the CPU fallback runs on one thread. To check the deployed layout locally,
+assemble the site as the workflow does and run `python3 demo_check.py --pages <site dir>`.
 
 ## Demo page (`www/`): filter an HDF5 file locally
 
@@ -169,6 +182,7 @@ deno run --allow-read deno_check.js 2048 [out.json]  # WebGPU, every precision, 
 python3 browser_check.py 2048 [threads] [--sync]   # pkg-threads/ in headless Firefox
 deno run --allow-read h5_check.js [file.h5]        # demo: bands = whole image, HDF5 round trips
 python3 demo_check.py [file.h5 [--copy]]           # demo page end to end in headless Firefox
+python3 demo_check.py --pages <site dir>           # the same on the GitHub Pages layout (plain server)
 ```
 
 **`h5_check.js`** (Deno, same modules as the page's workers):

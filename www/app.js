@@ -286,6 +286,7 @@ function select(d) {
   status("");
   clear($("after"));
   $("after-cap").textContent = "filtered phase";
+  showCompare(false);
   preview(d);
 }
 
@@ -373,6 +374,7 @@ $("run").onclick = async () => {
   show("s-save", false);
   $("progress").value = 0;
   clear($("after"));
+  showCompare(false);
   const t0 = performance.now();
   try {
     status(m === "copy" ? `copying ${fmtBytes(file.size)} into memory…` : "creating the output file…");
@@ -436,6 +438,7 @@ $("run").onclick = async () => {
     draw($("before"), pv.input, pr, pc);
     draw($("after"), pv.output, pr, pc);
     $("after-cap").textContent = `filtered phase${step > 1 ? ` (every ${step}th sample)` : ""}`;
+    showCompare(true);
     const dev = [...used].join(" + ");
     status(`done in ${fmtTime(secs)}`);
     $("save-info").textContent = [
@@ -456,6 +459,55 @@ $("run").onclick = async () => {
     setRunning(false);
   }
 };
+
+// ---------------------------------------------------------------- before / after comparison
+
+// After a run the two previews are shown on top of each other, the filtered one clipped to the
+// right of a divider that follows the pointer or the slider; "Side by side" returns to the two
+// figures (the choice is kept for the next runs). During a run the side-by-side view stays, as it
+// shows the bands arriving.
+let compareReady = false, sideBySide = false;
+
+function copyCanvas(from, to) {
+  if (to.width !== from.width || to.height !== from.height) { to.width = from.width; to.height = from.height; }
+  const ctx = to.getContext("2d");
+  ctx.clearRect(0, 0, to.width, to.height);
+  ctx.drawImage(from, 0, 0);
+}
+
+/** on: a finished run (copy the previews into the comparison); off: back to the plain views. */
+function showCompare(on) {
+  compareReady = on;
+  if (on) {
+    copyCanvas($("before"), $("cmp-before"));
+    copyCanvas($("after"), $("cmp-after"));
+    $("cmp-cap").textContent = `${$("before-cap").textContent} (left) · ${$("after-cap").textContent} (right): drag across the image or use the slider`;
+  }
+  layoutViews();
+}
+
+function layoutViews() {
+  const cmp = compareReady && !sideBySide;
+  show("compare", cmp);
+  show("views", !cmp);
+  show("view-mode-row", compareReady);
+  $("view-mode").textContent = sideBySide ? "Compare with a slider" : "Side by side";
+}
+
+function setDivider(frac) {
+  const f = Math.min(1, Math.max(0, frac));
+  $("cmp-stage").style.setProperty("--pos", `${(100 * f).toFixed(2)}%`);
+  $("cmp").value = Math.round(1000 * f);
+}
+
+$("view-mode").onclick = () => { sideBySide = !sideBySide; layoutViews(); };
+$("cmp").oninput = () => setDivider($("cmp").value / 1000);
+{
+  const stage = $("cmp-stage");
+  const at = (e) => setDivider((e.clientX - stage.getBoundingClientRect().left) / stage.clientWidth);
+  stage.onpointerdown = (e) => { stage.setPointerCapture(e.pointerId); at(e); };
+  stage.onpointermove = (e) => { if (stage.hasPointerCapture(e.pointerId)) at(e); };
+}
 
 // ---------------------------------------------------------------- 4. save
 
